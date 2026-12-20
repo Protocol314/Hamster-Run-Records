@@ -1,0 +1,11 @@
+{
+  "score": 315779,
+  "moves": 2079,
+  "baseline": false,
+  "goal": null,
+  "reason": "collision",
+  "policy": {
+    "lead": 0.6442557915976684,
+    "speed": 20.910960462297865
+  }
+}
