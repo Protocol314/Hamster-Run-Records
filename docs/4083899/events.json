@@ -1,0 +1,35 @@
+[
+  {
+    "ms": 28564852.900000095,
+    "distance": 4083758,
+    "type": "keydown",
+    "code": "ArrowLeft",
+    "trusted": false,
+    "visibility": "visible",
+    "previousHeld": 0,
+    "reason": null,
+    "x": null
+  },
+  {
+    "ms": 28565003,
+    "distance": 4083785,
+    "type": "keyup",
+    "code": "ArrowLeft",
+    "trusted": false,
+    "visibility": "visible",
+    "previousHeld": -1,
+    "reason": null,
+    "x": null
+  },
+  {
+    "ms": 28565330.400000095,
+    "distance": 4083841,
+    "type": "keydown",
+    "code": "KeyA",
+    "trusted": true,
+    "visibility": "visible",
+    "previousHeld": 0,
+    "reason": null,
+    "x": null
+  }
+]

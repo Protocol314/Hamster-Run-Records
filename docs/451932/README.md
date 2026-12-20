@@ -32,6 +32,10 @@ The screenshot shows the result panel over a flat gray background.
 Neither mid-run images nor WebGL context events were recorded. The exact
 onset and cause of the missing scene remain unknown.
 
+The [4,083,899 m follow-up](../4083899/README.md) recorded no gray
+screenshots or WebGL context losses. The player ended that run because
+it had lasted nearly eight hours.
+
 ## How the run ended
 
 | Distance | Input and observed movement |

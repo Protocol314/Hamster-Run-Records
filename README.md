@@ -3,7 +3,7 @@
 **[View the interactive run dashboard →](https://protocol314.github.io/Hamster-Run-Records/)**
 
 [![Offline checks](https://github.com/Protocol314/Hamster-Run-Records/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/Protocol314/Hamster-Run-Records/actions/workflows/checks.yml)
-[![Manual stop at 451,932 m](https://img.shields.io/badge/Manual_stop-451%2C932_m-526CDB)](docs/451932/README.md)
+[![Manual stop at 4,083,899 m](https://img.shields.io/badge/Manual_stop-4%2C083%2C899_m-526CDB)](docs/4083899/README.md)
 [![Controller only: 315,779 m](https://img.shields.io/badge/Controller_only-315%2C779_m-E76F2E)](docs/315779/README.md)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](#watch-a-run)
 [![Playwright 1.58+](https://img.shields.io/badge/Playwright-1.58%2B-2E8540)](requirements.txt)
@@ -15,15 +15,18 @@ A muted, arrow-key controller for [Street Racer Ham (走り屋ハム)](https://k
 It reads vehicle positions from Three.js scene objects, predicts gaps in
 three lanes, and adjusts key-release timing from the error after each move.
 
-**451,932 m · Manual stop.** The player noticed a gray screen around
-400,000 m and pressed **A** to end the run and investigate. The last press
-at 451,910 m steered the hamster left out of the open center lane.
-The game recorded a collision 22 m later. The controller's unaided limit
-remains unknown.
+**4,083,899 m · Manual stop after 7 h 56 min 5 s.** The player decided the
+session had run long enough and pressed **A** at 4,083,841 m. The game
+recorded a collision 58 m later. The controller's unaided limit remains unknown.
 
-[Manual stop analysis](docs/451932/README.md) · [한국어 분석](docs/451932/ko.md) · [Final inputs](docs/451932/events.json)
+[Run analysis](docs/4083899/README.md) · [한국어 분석](docs/4083899/ko.md) · [Final inputs](docs/4083899/events.json) · [Diagnostics](docs/4083899/summary.json)
 
-![The 451,932 m result panel over a gray game scene](docs/451932/result.png)
+![The game shows 4,083,899 m after the player ended the session](docs/4083899/result.png)
+
+**451,932 m · Gray screen investigation.** The player pressed A to stop
+after the scene turned gray around 400 km. The subsequent 4,083,899 m run
+recorded no WebGL context losses or gray frames in 1,176 screenshots.
+[Analysis](docs/451932/README.md) · [한국어 분석](docs/451932/ko.md) · [Screenshot](docs/451932/result.png)
 
 **315,779 m · Steering interruption.** In the earlier run, the last right
 turn covered only 0.35 m of a 3.15 m lane change.
@@ -56,9 +59,10 @@ not limit this command. Traffic and browser timing vary between runs.
 | Baseline | React within 210 ms of the first vehicle | 3,662 m |
 | Distance target | Plan up to 2.6 s ahead, release the keys at 95,000 m | 95,059 m |
 | Until collision | Resume the earlier calibration and keep steering | **315,779 m** |
-| Manual stop | Resume the 315,779 m calibration with input recovery and diagnostics enabled | **451,932 m** |
+| Manual stop to investigate a gray screen | Resume the 315,779 m calibration with input recovery and diagnostics enabled | **451,932 m** |
+| Manual stop after nearly eight hours | Resume the 451,932 m calibration with WebGL monitoring and periodic screenshots | **4,083,899 m** |
 
-The last run produced 3,031 settled movements and 2,852 calibration updates.
+The latest run produced 27,380 settled movements and 26,321 calibration updates.
 The recovery check triggered zero retries.
 The controller switched from short-range to predictive steering by configuration.
 The two parameters it learns are how far the hamster coasts after key release
@@ -68,8 +72,8 @@ and how fast it moves sideways.
 
 ## Verify offline
 
-Python's standard library and Node.js 20+ are sufficient for the analysis and
-tests. These commands do not launch the game.
+Use Python 3.10+ and Node.js 20+. Install the requirements above to include
+the image and capture tests. These commands do not launch the game.
 
 ~~~sh
 python tools/analyze_trace.py
@@ -83,5 +87,5 @@ node --test tests/test_drive.js
 The original controller and analysis code are available under the [MIT License](LICENSE).
 [Street Racer Ham](https://keifurukawafunnych.com/games/bakusou-hamster/) is a game
 by Kei Furukawa. The game, artwork and third-party material visible in the
-player-supplied screenshots remain the property of their respective creators.
+screenshots remain the property of their respective creators.
 This independent project includes no copy of the game.

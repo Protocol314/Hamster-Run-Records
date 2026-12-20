@@ -8,6 +8,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from diagnostics import GraphicsLog
 from evolution import evolve
 
 ROOT = Path(__file__).resolve().parent
@@ -33,6 +34,7 @@ def read_policy(path):
 
 def play(page, folder, policy, goal, baseline, diagnostics=False):
     folder.mkdir(parents=True)
+    graphics = GraphicsLog(folder) if diagnostics else None
     page.wait_for_function("() => window.readHighway()?.().distance === 0", timeout=10000)
     options = dict(policy=policy, goal=goal, baseline=baseline, diagnostics=diagnostics)
     page.evaluate("options => drive(options)", options)
@@ -47,7 +49,8 @@ def play(page, folder, policy, goal, baseline, diagnostics=False):
         page.wait_for_timeout(500)
         status = page.evaluate("""() => {
             const { distance, moves, done, error, reason, samples, retries, resumed, recoveries } = window.pilot;
-            return { distance, moves, done, error, reason, retries, resumed,
+            const graphics = window.pilot.events ? window.readGraphics() : null;
+            return { distance, moves, done, error, reason, retries, resumed, graphics,
                      samples: samples.splice(0), recoveries: recoveries.splice(0) };
         }""")
         if status["recoveries"]:
@@ -56,6 +59,8 @@ def play(page, folder, policy, goal, baseline, diagnostics=False):
                     f.write(json.dumps(event) + "\n")
         if diagnostics and (status["done"] or status["distance"] >= checkpoint or status["recoveries"]):
             save(folder / "events.json", page.evaluate("window.pilot.events"))
+        if graphics:
+            graphics.observe(page, status["graphics"], status["done"])
         if status["error"]:
             raise RuntimeError(status["error"])
         distance = status["distance"]
@@ -88,6 +93,8 @@ def play(page, folder, policy, goal, baseline, diagnostics=False):
         save(folder / "policy.json", history)
     # At the target, release the keys and let traffic end the run naturally.
     page.locator("#result").wait_for(state="visible", timeout=30000)
+    if graphics:
+        graphics.observe(page, page.evaluate("window.readGraphics()"), done=True)
     score = page.locator("#rDist").evaluate('el => parseInt(el.textContent.replaceAll(",", ""), 10)')
     if not isinstance(score, int) or score < distance:
         raise RuntimeError(f"Inconsistent result. HUD {distance} m, result {score} m")
@@ -123,7 +130,7 @@ def main():
     cli.add_argument("--browser", choices=["chrome", "msedge", "chromium"], default="chrome")
     cli.add_argument("--standings", action="store_true", help="Save the all-time leaderboard after the session")
     cli.add_argument("--diagnostics", action="store_true",
-                     help="Save recent game steering and focus events locally for collision analysis")
+                     help="Record steering, focus, WebGL status and periodic game screenshots locally")
     cli.add_argument("--resume", type=lambda s: read_policy(Path(s)),
                      help="Load steering parameters from a previous result.json or progress.json")
     args = cli.parse_args()
@@ -146,6 +153,8 @@ def main():
             size = {"no_viewport": True} if args.visible else {"viewport": {"width": 960, "height": 540}}
             page = browser.new_page(**size, locale="en-US")
             page.add_init_script(path=BROWSER / "observe.js")
+            if args.diagnostics:
+                page.add_init_script(path=BROWSER / "diagnostics.js")
             page.goto(GAME, wait_until="domcontentloaded")
             page.wait_for_function("window.BH_READY", timeout=45000)
             page.add_script_tag(path=BROWSER / "drive.js")

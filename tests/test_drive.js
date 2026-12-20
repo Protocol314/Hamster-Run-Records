@@ -4,6 +4,35 @@ const test = require("node:test");
 const vm = require("node:vm");
 const { forecasts, nextLane } = require("../browser/drive.js");
 
+test("graphics diagnostics retain short context losses between polls without changing recovery", () => {
+  const document = new EventTarget();
+  const window = { pilot: { distance: 400001, inputStarted: 5 } };
+  const context = { window, top: window, document, EventTarget, performance,
+    location: { hostname: "keifurukawafunnych.com" } };
+  vm.runInNewContext(readFileSync(require.resolve("../browser/diagnostics.js"), "utf8"), context);
+  assert.equal(window.readGraphics().lost, null);
+  let lost = false;
+  const canvas = { id: "cv", width: 800, height: 600, isConnected: true };
+  const renderer = { domElement: canvas, isWebGLRenderer: true,
+    getContext: () => ({ isContextLost: () => lost, drawingBufferWidth: lost ? 0 : 800,
+      drawingBufferHeight: lost ? 0 : 600 }), info: { render: { frame: 120 } } };
+  window.__THREE_DEVTOOLS__.dispatchEvent(Object.assign(new Event("observe"), { detail: renderer }));
+  assert.equal(window.readGraphics().frame, 120);
+  for (const type of ["webglcontextlost", "webglcontextrestored"]) {
+    const event = new Event(type, { cancelable: true });
+    document.id = "other";
+    document.dispatchEvent(event);
+    document.id = "cv";
+    lost = !lost;
+    assert.equal(document.dispatchEvent(event), true);
+  }
+  const sample = window.readGraphics();
+  assert.deepEqual(Array.from(sample.events, e => [e.type, e.distance, e.lost, e.buffer[0]]),
+    [["webglcontextlost", 400001, true, 0], ["webglcontextrestored", 400001, false, 800]]);
+  assert.equal(sample.lost, false);
+  assert.equal(window.readGraphics().events.length, 0);
+});
+
 test("estimate arrival time using the speed of each lane", () => {
   const rows = forecasts({
     cars: [{ x: -3.3, z: 155 }, { x: 3.8, z: 148 }],

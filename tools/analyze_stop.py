@@ -1,4 +1,4 @@
-"""Compare the last A press of the 451,932 m run with neutral steering offline."""
+"""Check both manual stops offline and model the 451,932 m run's final turn."""
 
 import json
 import math
@@ -9,16 +9,16 @@ if __package__:
 else:
     from analyze_trace import HZ, trajectory
 
-EVIDENCE = Path(__file__).resolve().parents[1] / "docs" / "451932"
+EVIDENCE = Path(__file__).resolve().parents[1] / "docs"
 
 
-def load_run():
-    return tuple(json.loads((EVIDENCE / f"{name}.json").read_text(encoding="utf-8"))
+def load_run(score=451932):
+    return tuple(json.loads((EVIDENCE / str(score) / f"{name}.json").read_text(encoding="utf-8"))
                  for name in ("trace", "events", "result"))
 
 
-def align(trace, events, result):
-    """Use the event's HUD distance to anchor the last A press to one sample."""
+def locate_press(trace, events, result):
+    """Locate the controller's release and the player's press by HUD distance."""
     event = events[-1]
     if not (event["trusted"] and event["type"] == "keydown" and event["code"] == "KeyA"):
         raise ValueError("Expected a final trusted A press")
@@ -33,9 +33,22 @@ def align(trace, events, result):
         release -= 1
     if start - release < 2:
         raise ValueError("Need a neutral coast before the A press")
+    if len(events) < 2:
+        raise ValueError("Missing the controller's Left release")
+    previous = events[-2]
+    if (previous["code"] != "ArrowLeft" or previous["type"] != "keyup" or
+            previous["trusted"] or previous["distance"] != trace[release][0]):
+        raise ValueError("Expected the controller's Left release before the A press")
     for _, _, held, lane, rows in trace[release:]:
-        if held != 0 or lane != 1 or not rows or rows[0]["free"] != [1]:
+        upcoming = next((row for row in rows if row["last"] >= 0), None)
+        if held != 0 or lane != 1 or not upcoming or upcoming["free"] != [1]:
             raise ValueError("Expected a neutral controller and only the center open")
+    return release, start
+
+
+def align(trace, events, result):
+    """Estimate the interpolation phase for the 451,932 m run."""
+    release, start = locate_press(trace, events, result)
 
     # Follow one approaching row at constant speed. Its countdown measures
     # simulation time. The event clock and the rounded HUD cannot do that.
@@ -67,6 +80,17 @@ def predict(x0, elapsed, phase, ticks):
 
 
 def main():
+    # The nearest group changes in the longer trace. Use recorded positions
+    # directly here because one countdown no longer spans the whole turn.
+    trace, events, result = load_run(4083899)
+    release, start = locate_press(trace, events, result)
+    delay = events[-1]["ms"] - events[-2]["ms"]
+    print(f'{result["score"]:,} m | Left released at {trace[release][0]:,} m, '
+          f'A pressed at {trace[start][0]:,} m ({delay:.1f} ms later)')
+    print(f'{len(trace) - start - 1} later samples, {trace[-1][0] - trace[start][0]} m '
+          f'to collision, x = {trace[start][1]:+.3f} to {trace[-1][1]:+.3f} m')
+
+    print("\n451,932 m | Single-group motion model")
     segment, elapsed, phase = align(*load_run())
     ticks = math.floor(phase + elapsed[-1] * HZ)
     observed = [frame[1] for frame in segment]

@@ -1,0 +1,47 @@
+{
+  "distance": 4083899,
+  "seconds": 28565.06,
+  "steeringAttempts": 27423,
+  "settledMoves": 27380,
+  "calibrationUpdates": 26321,
+  "classification": "manual_stop",
+  "playerReason": "The session had run long enough.",
+  "inputDistance": 4083841,
+  "gameResult": "collision",
+  "webgl": {
+    "samples": 54040,
+    "lostSamples": 0,
+    "unknownSamples": 0,
+    "contextLossEvents": 0,
+    "screenshots": 1176,
+    "flatGray": 0,
+    "captureErrors": 0
+  },
+  "webgl350to450km": {
+    "samples": 922,
+    "lostSamples": 0,
+    "unknownSamples": 0,
+    "contextLossEvents": 0,
+    "screenshots": 200,
+    "flatGray": 0,
+    "captureErrors": 0
+  },
+  "exampleCapture": {
+    "type": "capture",
+    "distance": 400086,
+    "ms": 2647123,
+    "lost": false,
+    "frame": 542359,
+    "endDistance": 400125,
+    "file": "400109.jpg",
+    "rgb": [
+      164,
+      176,
+      185
+    ],
+    "uniform": 0.0,
+    "flatGray": false,
+    "durationMs": 196,
+    "displayedDistance": 400109
+  }
+}

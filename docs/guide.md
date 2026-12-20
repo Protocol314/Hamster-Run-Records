@@ -1,6 +1,6 @@
 # Running and testing Hamster Run
 
-[Project](../README.md) · [Manual stop](451932/README.md) · [Steering interruption](315779/README.md)
+[Project](../README.md) · [Long session](4083899/README.md) · [Gray screen](451932/README.md) · [Steering interruption](315779/README.md)
 
 ## Run modes
 
@@ -15,6 +15,7 @@ and pass `--browser chromium`.
 | `python run.py --baseline --runs 3 --goal 95000` | Start with short-range steering. Carry calibration into up to two predictive attempts. |
 | `python run.py --visible --resume benchmark.json --until-crash --keep-open` | Watch one unlimited attempt. Close the window after inspecting the result. |
 | `python run.py --visible --resume docs/315779/result.json --until-crash --diagnostics --keep-open` | Use the starting calibration and diagnostic settings of the 451,932 m run. |
+| `python run.py --visible --resume docs/451932/result.json --until-crash --diagnostics --keep-open` | Use the starting calibration and graphics diagnostics of the 4,083,899 m run. |
 
 By default the runner stops after reaching 95,000 m or making three attempts.
 At a distance goal the player coasts until the game ends, so the score may be
@@ -43,8 +44,9 @@ The traffic pattern and the previous position are not restored.
 | `policy.json` | Calibration history for distance-limited attempts |
 | `start.json`, `policy.jsonl` | Starting values and streamed updates for unlimited attempts |
 | `events.json`, `recoveries.jsonl` | With diagnostics enabled, recent input events and any retries or confirmed recoveries |
+| `webgl.jsonl`, `screenshots/` | With diagnostics enabled, renderer samples, context events and timestamped capture records linked to game screenshots |
 
-Open `docs/index.html` locally to compare the two runs. The charts group
+Open `docs/index.html` locally to compare all three runs. The charts group
 settled moves by the nearer requested distance, one lane (3.15 m) or two
 (6.30 m). Lateral travel sums requested distance plus signed end error
 for these moves. It excludes the unfinished motion after the last A press.
@@ -69,9 +71,31 @@ of lateral motion within roughly 60 ms of forward travel. A further 0.4 m in
 the requested direction confirms recovery. The runner counts retries and
 confirmed recoveries separately. It skips retried moves during calibration.
 
-The game can report a collision after manual steering. The [451,932 m analysis](451932/README.md)
-records the player's intent separately from the raw result. Input diagnostics
-do not capture the rendered scene or WebGL context status.
+The game records a collision even when the player presses A to end a run.
+The player stopped at [4,083,899 m](4083899/README.md) because the session
+had run long enough and at [451,932 m](451932/README.md) to investigate
+a gray screen. The latter run predates graphics diagnostics. The raw results
+preserve the game's outcome. The analyses record the player's intent.
+
+### Gray screen investigation
+
+With `--diagnostics`, the runner samples the game's WebGL renderer about
+twice a second. Each `sample` includes distance, elapsed browser milliseconds,
+visibility, canvas and drawing buffer sizes, frame number and draw calls.
+The `lost` field is null if the renderer is unavailable. The browser reports
+`webglcontextlost`, `webglcontextrestored` and `webglcontextcreationerror`
+separately, even when a loss and restoration occur between samples.
+
+The first poll, context changes and distance checkpoints trigger game-tab
+screenshots. The normal interval is 5 km or 30 seconds, whichever comes first.
+From 350 to 450 km it is 500 m or 5 seconds. Each `capture` records the
+distances before and after the screenshot, file name and duration, or an error.
+
+Pillow samples the sky and road away from the inset and score panel.
+`flatGray` flags a near-neutral median color when at least 95% of the sampled
+pixels are within six levels of it in each RGB channel. Compare the last
+normal image and first gray image with the surrounding context events and
+frame counts. A gray screenshot alone cannot identify the cause.
 
 ## Development
 
@@ -92,5 +116,7 @@ node --test tests/test_drive.js
 ~~~
 
 The tests use archived traces and synthetic events. They never visit the game.
-Run `python tools/analyze_stop.py` to check the final A input or
-`python tools/analyze_trace.py --plot` to regenerate the earlier turn chart.
+Run `python tools/analyze_stop.py` to check the final A input in both manual
+stops. It reports the observed positions for the long session and models
+the shorter run's final turn. Use `python tools/analyze_trace.py --plot` to
+regenerate the earlier turn chart.

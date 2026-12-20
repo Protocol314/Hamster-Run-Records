@@ -44,6 +44,7 @@ function nextLane(rows, current, baseline) {
 // Diagnostics are local, opt-in, and limited to the game tab during play.
 function watchInputs(state) {
   const start = performance.now();
+  state.inputStarted = start;
   const types = ["keydown", "keyup", "blur", "focus"];
   const arrows = new Set(["ArrowLeft", "ArrowRight", "KeyA", "KeyD"]);
   function record(event) {
