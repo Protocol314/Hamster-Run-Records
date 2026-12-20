@@ -1,4 +1,6 @@
-# Hamster Run
+# Hamster-Run-Records
+
+Achieving the Highest Score in the Hamster Run Game 🐹
 
 A muted, arrow-key controller for [Street Racer Ham (走り屋ハム)](https://keifurukawafunnych.com/games/bakusou-hamster/).
 It reads vehicle positions from the rendered Three.js scene, predicts gaps in
@@ -8,7 +10,7 @@ three lanes, and adjusts key-release timing from the error after each move.
 attempts before its first collision. The last turn moved the hamster only
 0.35 m toward a target 3.15 m away.
 
-[Collision analysis](docs/315779/README.md) · [한국어 분석](docs/315779/ko.md) · [Recorded data](docs/315779/trace.json)
+[Run dashboard](docs/index.html) · [Collision analysis](docs/315779/README.md) · [한국어 분석](docs/315779/ko.md) · [Recorded data](docs/315779/trace.json)
 
 ![Street Racer Ham result showing 315,779 metres, with the hamster on the truck](docs/315779/result.png)
 
