@@ -1,0 +1,13 @@
+{
+  "score": 451932,
+  "moves": 3039,
+  "baseline": false,
+  "goal": null,
+  "retries": 0,
+  "resumed": 0,
+  "reason": "collision",
+  "policy": {
+    "lead": 0.6251081867203894,
+    "speed": 19.70409319391021
+  }
+}

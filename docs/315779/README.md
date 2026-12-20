@@ -72,17 +72,18 @@ identify which browser event interrupted the input. Use
 
 ## Why steering did not recover
 
-In [drive.js](../../browser/drive.js), `steer()` sends key events on changes
-of direction. The `held` field records the last requested direction. The
-controller does not query the game's pressed-key set. With an unchanged
+In the original controller, `steer()` sent key events on changes
+of direction. The `held` field recorded the last requested direction. The
+controller did not query the game's pressed-key set. With an unchanged
 lane choice and a large distance still left to travel, it neither released
 nor reissued Right through the normal steering path. The final unfinished
 movement was never a settled calibration sample.
 
-The [offline event test](../../tests/test_drive.js) feeds the controller the
-recorded positions and a synthetic open right lane. Injecting a key release
-after two updates leaves the controller reporting Right. This demonstrates a
-possible failure mechanism. It does **not** prove a key release occurred.
+The updated [controller](../../browser/drive.js) checks lateral progress
+while an arrow is held. The [offline test](../../tests/test_drive.js)
+replays the recorded positions with a simulated loss of input after two
+updates. It retries Right at 315,724 m and reaches the open lane in the
+model. This does not establish what interrupted the original turn.
 
 The original recording has no raw key, pointer, blur or visibility events.
 A key release, opposing input or an input reset could produce indistinguishable
@@ -90,7 +91,8 @@ movement. A simple focus loss is especially uncertain because unlimited mode
 already reissues a held key on blur. No specific user action or browser event
 can be attributed from this run.
 
-The steering policy is preserved for comparison. Future runs can opt into
-[local input diagnostics](../guide.md#diagnostics). The screenshot shows a
+The [451,932 m follow-up](../451932/README.md) used [input diagnostics](../guide.md#diagnostics)
+and ended when the player pressed A to investigate a gray screen.
+The original 315,779 m screenshot shows a
 submission error in the game UI. It documents the displayed distance only.
 No leaderboard placement is claimed.

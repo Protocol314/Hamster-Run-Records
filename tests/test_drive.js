@@ -71,9 +71,7 @@ function steeringFixture(goal = 100, initialFrame = {}, diagnostics = false) {
   return { window, frame, events, tick: (time = 30) => step(time) };
 }
 
-test("reproduce the 315,779 m stall with the recorded positions and an open right lane", () => {
-  // A controlled input loss demonstrates one way to obtain the stale held flag.
-  // The historical trace cannot tell which event actually occurred.
+test("recover from the 315,779 m trace without a keyup before the first car", () => {
   const turn = require("../docs/315779/trace.json").slice(-46);
   const start = turn[0][4][0].first;
   function view([distance, x, , , [row]]) {
@@ -82,19 +80,79 @@ test("reproduce the 315,779 m stall with the recorded positions and an open righ
       { x: 0, z: row.last * 151.5 },
     ] };
   }
-  const { window, frame, events, tick } = steeringFixture(null, view(turn[0]));
+  const { window, frame, events, tick } = steeringFixture(null, view(turn[0]), true);
+  let target = 0.35;
+  let pressed = false;
+  window.addEventListener("keydown", e => { if (e.code === "ArrowRight") pressed = true; });
+  window.addEventListener("keyup", e => { if (e.code === "ArrowRight") pressed = false; });
   for (let i = 1; i < turn.length; i++) {
-    if (i === 3) window.dispatchEvent(Object.assign(new Event("keyup"), { code: "ArrowRight" }));
-    Object.assign(frame, view(turn[i]));
+    const next = view(turn[i]);
+    if (window.pilot.retries) {
+      if (pressed) target += 21 / 120;
+      next.x = frame.x + (target - frame.x) * 28 / 120;
+    }
+    Object.assign(frame, next);
     tick(10 + 1000 * (start - turn[i][4][0].first));
   }
-  assert.equal(events.at(-1)[0], "keyup");
-  assert.equal(window.pilot.trace.length, turn.length);
-  for (const [, , held, target] of window.pilot.trace) {
-    assert.equal(held, 1);
-    assert.equal(target, 2);
-  }
+  const { retries, resumed, moves, recoveries } = window.pilot;
+  assert.equal(retries, 1);
+  assert.equal(resumed, 1);
+  assert.equal(moves, 1);
+  assert.equal(recoveries[0].reason, "stalled");
+  assert.equal(recoveries[0].distance, 315724);
+  assert.equal(recoveries[1].type, "resumed");
+  assert.ok(Math.abs(frame.x - 3.15) < 0.20);
+  assert.deepEqual(events.at(-1), ["keyup", "ArrowRight"]);
   assert.equal(window.pilot.samples.length, 0);
+});
+
+test("unexpected left key release is repaired on the next frame", () => {
+  const { window, events, tick, frame } = steeringFixture(null, {}, true);
+  window.dispatchEvent(Object.assign(new Event("keyup"), { code: "ArrowLeft" }));
+  tick(18);
+  assert.deepEqual(events.at(-1), ["keydown", "ArrowLeft"]);
+  assert.equal(window.pilot.recoveries[0].reason, "unexpected-keyup");
+  frame.x = -0.7;
+  tick(50);
+  frame.x = -2.6;
+  tick(160);
+  tick(350);
+  assert.equal(window.pilot.retries, 1);
+  assert.equal(window.pilot.resumed, 1);
+  assert.equal(window.pilot.samples.length, 0);
+});
+
+test("normal movement, frozen frames and unrelated keyup do not cause retries", () => {
+  const { window, frame, tick } = steeringFixture(null);
+  window.dispatchEvent(Object.assign(new Event("keyup"), { code: "ArrowRight" }));
+  tick(1000);
+  for (let i = 1; i <= 20; i++) {
+    frame.distance = i;
+    frame.x = -i * 0.16;
+    tick(1000 + i * 8);
+  }
+  tick(1400);
+  assert.equal(window.pilot.retries, 0);
+  assert.equal(window.pilot.samples.length, 1);
+});
+
+test("a permanent stall has a bounded retry count", () => {
+  const { window, frame, tick } = steeringFixture(null);
+  for (let i = 1; i <= 60; i++) {
+    frame.distance = i;
+    tick(10 + i * 8);
+  }
+  assert.equal(window.pilot.retries, 3);
+  assert.equal(window.pilot.resumed, 0);
+});
+
+test("an input loss at collision never restarts steering", () => {
+  const { window, frame, tick } = steeringFixture(null);
+  window.dispatchEvent(Object.assign(new Event("keyup"), { code: "ArrowLeft" }));
+  frame.crashed = true;
+  tick();
+  assert.equal(window.pilot.retries, 0);
+  assert.equal(window.pilot.reason, "collision");
 });
 
 test("release the held arrow at the goal, then stop sending keys", () => {

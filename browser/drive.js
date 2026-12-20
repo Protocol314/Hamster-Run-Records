@@ -1,9 +1,10 @@
 // The outer lanes are slightly inset to shorten crossings.
 const centers = [-3.15, 0, 3.15];
+const forwardSpeed = distance => Math.min(175, Math.sqrt(125 ** 2 + 1.1 * distance));
 
 function forecasts({ cars, distance }) {
   // Estimate closing speed in metres/second from the HUD and the car's lane.
-  const speed = Math.min(175, Math.sqrt(125 ** 2 + 1.1 * distance));
+  const speed = forwardSpeed(distance);
   const arrivals = cars.map(({ x, z }) => {
     const lane = 1 + Math.round(x / 3.5);
     return { lane, time: z / (speed - (20 + 3.5 * lane)) };
@@ -54,11 +55,12 @@ function watchInputs(state) {
     events.push({
       ms: performance.now() - start, distance, type: event.type,
       code: event.code, trusted: event.isTrusted, visibility: document.visibilityState,
-      previousHeld: trace.at(-1)?.[2],
+      previousHeld: trace.at(-1)?.[2], reason: event.reason, x: event.x,
     });
     if (events.length > 128) events.shift();
   }
   state.events = [];
+  state.record = record;
   for (const type of types) window.addEventListener(type, record);
   document.addEventListener("visibilitychange", record);
   return () => {
@@ -72,6 +74,7 @@ function drive({ policy, goal, baseline, diagnostics = false }) {
   if (!observe) throw Error("Cannot recognize the road or the hamster");
   const state = window.pilot = {
     policy, goal, baseline, distance: 0, moves: 0, samples: [], trace: [], done: false,
+    retries: 0, resumed: 0, recoveries: [],
   };
   const stopWatching = diagnostics ? watchInputs(state) : null;
   let lane = 1, held = 0, move, lastFrame, frameSeconds = 1 / 60;
@@ -81,14 +84,54 @@ function drive({ policy, goal, baseline, diagnostics = false }) {
       const code = d < 0 ? "ArrowLeft" : "ArrowRight";
       window.dispatchEvent(new KeyboardEvent(type, { code, key: code, cancelable: true }));
     }
-    if (held) emit(held, "keyup");
-    if (direction) emit(direction, "keydown");
+    const previous = held;
     held = direction;
+    if (previous) emit(previous, "keyup");
+    if (direction) emit(direction, "keydown");
+  }
+  function onKeyUp(event) {
+    if (held && move && event.code === (held > 0 ? "ArrowRight" : "ArrowLeft")) {
+      move.interrupted = true;
+    }
+  }
+  function logRecovery(type, frame, reason) {
+    if (!diagnostics) return;
+    const event = { type, reason, distance: frame.distance, x: frame.x, lane, direction: held,
+      move: state.moves, attempt: move.retries };
+    state.record(event);
+    state.recoveries.push(event);
+  }
+  function checkProgress(frame) {
+    // Use forward travel as the clock so a paused tab cannot trigger a retry.
+    const speed = forwardSpeed(frame.distance);
+    const advanced = held * (frame.x - move.anchorX);
+    if (advanced >= 0.4) {
+      if (move.pending) {
+        state.resumed++;
+        logRecovery("resumed", frame, move.pending);
+        move.pending = null;
+      }
+      move.anchorX = frame.x;
+      move.anchorDistance = frame.distance;
+    }
+    const stalled = frame.distance - move.anchorDistance >= speed * 0.06;
+    if ((!move.interrupted && !stalled) || move.retries >= 3) return;
+    move.pending = move.interrupted ? "unexpected-keyup" : "stalled";
+    move.interrupted = false;
+    move.retries++;
+    state.retries++;
+    logRecovery("repress", frame, move.pending);
+    move.anchorX = frame.x;
+    move.anchorDistance = frame.distance;
+    const direction = held;
+    steer(0);
+    steer(direction);
   }
   function finish(error) {
     steer(0);
     stopWatching?.();
     window.removeEventListener("blur", onBlur);
+    window.removeEventListener("keyup", onKeyUp);
     state.done = true;
     if (error) state.error = String(error);
   }
@@ -97,6 +140,12 @@ function drive({ policy, goal, baseline, diagnostics = false }) {
       // The game's blur handler clears its own list of keys. Restore a held
       // arrow inside this tab only, without changing the OS keyboard focus.
       const direction = held;
+      if (direction && move) {
+        move.interrupted = false;
+        move.anchorDistance = state.distance;
+        move.anchorX = state.trace.at(-1)?.[1] ?? move.anchorX;
+        move.blurred = true;
+      }
       steer(0);
       steer(direction);
       return;
@@ -123,7 +172,8 @@ function drive({ policy, goal, baseline, diagnostics = false }) {
       if (target !== lane) {
         lane = target;
         const travel = centers[lane] - frame.x;
-        move = { start: now, travel: Math.abs(travel), sign: Math.sign(travel) };
+        move = { start: now, travel: Math.abs(travel), sign: Math.sign(travel),
+          anchorX: frame.x, anchorDistance: frame.distance, retries: 0 };
         state.moves++;
         steer(move.sign);
       }
@@ -133,9 +183,11 @@ function drive({ policy, goal, baseline, diagnostics = false }) {
         if (left <= state.policy.lead + frameSeconds * state.policy.speed / 2) {
           steer(0);
           move.release = now;
+        } else {
+          checkProgress(frame);
         }
       } else if (move && now - move.release >= 135) {
-        state.samples.push({
+        if (!move.retries && !move.blurred) state.samples.push({
           distance: frame.distance,
           error: (frame.x - centers[lane]) * move.sign,
           elapsed: (move.release - move.start) / 1000,
@@ -152,6 +204,7 @@ function drive({ policy, goal, baseline, diagnostics = false }) {
     }
   }
   window.addEventListener("blur", onBlur);
+  window.addEventListener("keyup", onKeyUp);
   steer(1);
   steer(0);
   requestAnimationFrame(tick);

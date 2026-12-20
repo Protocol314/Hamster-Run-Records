@@ -41,14 +41,20 @@ def play(page, folder, policy, goal, baseline, diagnostics=False):
     checkpoint = 0
     history = [dict(distance=0, **policy)]
     if goal is None:
-        save(folder / "start.json", dict(goal=None, policy=policy, started=datetime.now().isoformat()))
+        save(folder / "start.json", dict(goal=None, policy=policy, diagnostics=diagnostics,
+                                         started=datetime.now().isoformat()))
     while True:
         page.wait_for_timeout(500)
         status = page.evaluate("""() => {
-            const { distance, moves, done, error, reason, samples } = window.pilot;
-            return { distance, moves, done, error, reason, samples: samples.splice(0) };
+            const { distance, moves, done, error, reason, samples, retries, resumed, recoveries } = window.pilot;
+            return { distance, moves, done, error, reason, retries, resumed,
+                     samples: samples.splice(0), recoveries: recoveries.splice(0) };
         }""")
-        if diagnostics and status["done"]:
+        if status["recoveries"]:
+            with (folder / "recoveries.jsonl").open("a", encoding="utf-8") as f:
+                for event in status["recoveries"]:
+                    f.write(json.dumps(event) + "\n")
+        if diagnostics and (status["done"] or status["distance"] >= checkpoint or status["recoveries"]):
             save(folder / "events.json", page.evaluate("window.pilot.events"))
         if status["error"]:
             raise RuntimeError(status["error"])
@@ -73,6 +79,7 @@ def play(page, folder, policy, goal, baseline, diagnostics=False):
             print(f"{distance:6} m | {status['moves']:4} moves | lead {policy['lead']:.3f} m", flush=True)
             checkpoint += 2500
             save(folder / "progress.json", dict(distance=distance, moves=status["moves"], policy=policy,
+                                                retries=status["retries"], resumed=status["resumed"],
                                                 goal=goal, seconds=round(time.monotonic() - started, 2)))
         if status["done"]:
             break
@@ -85,6 +92,7 @@ def play(page, folder, policy, goal, baseline, diagnostics=False):
     if not isinstance(score, int) or score < distance:
         raise RuntimeError(f"Inconsistent result. HUD {distance} m, result {score} m")
     result = dict(score=score, moves=status["moves"], baseline=baseline, goal=goal,
+                  retries=status["retries"], resumed=status["resumed"],
                   reason=status["reason"], policy=policy)
     save(folder / "result.json", result)
     print(result, flush=True)
