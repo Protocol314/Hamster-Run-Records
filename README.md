@@ -1,5 +1,13 @@
 # Hamster-Run-Records
 
+**[View the interactive run dashboard →](https://protocol314.github.io/Hamster-Run-Records/)**
+
+[![Offline checks](https://github.com/Protocol314/Hamster-Run-Records/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/Protocol314/Hamster-Run-Records/actions/workflows/checks.yml)
+[![Best run: 315,779 m](https://img.shields.io/badge/Best_run-315%2C779_m-E76F2E)](docs/315779/README.md)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](#watch-a-run)
+[![Playwright 1.58+](https://img.shields.io/badge/Playwright-1.58%2B-2E8540)](requirements.txt)
+[![License: MIT](https://img.shields.io/badge/License-MIT-526CDB)](LICENSE)
+
 Achieving the Highest Score in the Hamster Run Game 🐹
 
 A muted, arrow-key controller for [Street Racer Ham (走り屋ハム)](https://keifurukawafunnych.com/games/bakusou-hamster/).
@@ -10,7 +18,7 @@ three lanes, and adjusts key-release timing from the error after each move.
 attempts before its first collision. The last turn moved the hamster only
 0.35 m toward a target 3.15 m away.
 
-[Run dashboard](docs/index.html) · [Collision analysis](docs/315779/README.md) · [한국어 분석](docs/315779/ko.md) · [Recorded data](docs/315779/trace.json)
+[Collision analysis](docs/315779/README.md) · [한국어 분석](docs/315779/ko.md) · [Recorded data](docs/315779/trace.json)
 
 ![Street Racer Ham result showing 315,779 metres, with the hamster on the truck](docs/315779/result.png)
 
